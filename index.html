@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PPDS Spin & Win</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: Arial, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+    }
+.container {
+      background: white;
+      padding: 25px;
+      border-radius: 20px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+      max-width: 400px;
+      width: 100%;
+      text-align: center;
+    }
+    h1 { color: #667eea; margin-bottom: 5px; font-size: 28px; }
+.store { color: #333; font-weight: bold; margin-bottom: 15px; font-size: 16px; }
+
+    #wheelContainer {
+      position: relative;
+      width: 280px;
+      height: 280px;
+      margin: 20px auto;
+    }
+.pointer {
+      position: absolute;
+      top: -5px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 0;
+      height: 0;
+      border-left: 20px solid transparent;
+      border-right: 20px solid transparent;
+      border-top: 30px solid #ff4757;
+      z-index: 10;
+      filter: drop-shadow(0 2px 4px rgba(0,0,0,0.3));
+    }
+    #canvas {
+      width: 280px;
+      height: 280px;
+      transition: transform 2.5s cubic-bezier(0.25, 0.1, 0.25, 1);
+      image-rendering: -webkit-optimize-contrast;
+    }
+
+    input {
+      width: 100%;
+      padding: 12px;
+      margin: 8px 0;
+      border: 2px solid #ddd;
+      border-radius: 10px;
+      font-size: 15px;
+    }
+    input:disabled { background: #f5f5f5; color: #999; }
+    input.checking { border-color: #f9ca24; }
+    input.valid { border-color: #28a745; }
+    input.invalid { border-color: #dc3545; }
+    input:focus { outline: none; border-color: #667eea; }
+    button {
+      width: 100%;
+      padding: 16px;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      border: none;
+      border-radius: 10px;
+      font-size: 18px;
+      font-weight: bold;
+      cursor: pointer;
+      margin-top: 15px;
+    }
+    button:disabled { background: #ccc; cursor: not-allowed; }
+    #result {
+      margin-top: 15px;
+      padding: 15px;
+      border-radius: 10px;
+      text-align: center;
+      font-weight: bold;
+      display: none;
+      font-size: 17px;
+      line-height: 1.6;
+      white-space: pre-line;
+      animation: pop 0.3s ease-out;
+    }
+    @keyframes pop {
+      0% { transform: scale(0.8); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+.success { background: #d4edda; color: #155724; display: block; border: 2px solid #28a745; }
+.error { background: #f8d7da; color: #721c24; display: block; border: 2px solid #dc3545; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🎁 SPIN & WIN</h1>
+    <div class="store">PPDS MEGA OFFER</div>
+
+    <div id="wheelContainer">
+      <div class="pointer"></div>
+      <canvas id="canvas"></canvas>
+    </div>
+
+    <input type="text" id="name" placeholder="Customer Name" required>
+    <input type="tel" id="phone" placeholder="Mobile Number" maxlength="10" required>
+    <input type="text" id="invoice" placeholder="Invoice Number" required onblur="checkInvoice()">
+    <button id="spinBtn" onclick="startSpin()">SPIN NOW</button>
+    <div id="result"></div>
+  </div>
+
+  <script>
+    const SHEET_URL = "https://script.google.com/macros/s/AKfycbyqdk0eDimcNQoWpcotGCvJo7baX8Zb1999I7I3Cdp7dtZsz-ZH173MBjEja1Me1_O7Rg/exec";
+
+    const prizes = ["Iron box", "Powerbank", "Cooker", "Nonstick", "Mixie"];
+    const colors = ["#ff6b6b", "#4ecdc4", "#45b7d1", "#f9ca24", "#f0932b"];
+
+    let canvas = document.getElementById('canvas');
+    let ctx = canvas.getContext('2d');
+    let currentRotation = 0;
+    let isSpinning = false;
+    let invoiceValid = false;
+
+    function setupCanvas() {
+      const dpr = window.devicePixelRatio || 1;
+      const size = 280;
+      canvas.width = size * dpr;
+      canvas.height = size * dpr;
+      canvas.style.width = size + 'px';
+      canvas.style.height = size + 'px';
+      ctx.scale(dpr, dpr);
+    }
+
+    function drawWheel() {
+      const centerX = 140;
+      const centerY = 140;
+      const radius = 130;
+      const arc = (2 * Math.PI) / prizes.length;
+
+      ctx.clearRect(0, 0, 280, 280);
+      ctx.textBaseline = 'middle';
+
+      for(let i = 0; i < prizes.length; i++) {
+        const angle = i * arc - Math.PI / 2;
+        ctx.beginPath();
+        ctx.fillStyle = colors[i];
+        ctx.moveTo(centerX, centerY);
+        ctx.arc(centerX, centerY, radius, angle, angle + arc);
+        ctx.lineTo(centerX, centerY);
+        ctx.fill();
+
+        ctx.strokeStyle = "#fff";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        ctx.save();
+        ctx.fillStyle = "white";
+        ctx.font = "bold 17px Arial";
+        ctx.translate(centerX, centerY);
+        ctx.rotate(angle + arc / 2);
+        ctx.textAlign = "right";
+        ctx.shadowColor = "rgba(0,0,0,0.3)";
+        ctx.shadowBlur = 2;
+        ctx.fillText(prizes[i], radius - 15, 0);
+        ctx.restore();
+      }
+
+      ctx.beginPath();
+      ctx.arc(centerX, centerY, 22, 0, 2 * Math.PI);
+      ctx.fillStyle = "#fff";
+      ctx.fill();
+      ctx.strokeStyle = "#667eea";
+      ctx.lineWidth = 4;
+      ctx.stroke();
+    }
+
+    async function checkInvoice() {
+      const invoiceInput = document.getElementById('invoice');
+      const invoice = invoiceInput.value.trim();
+      const result = document.getElementById('result');
+
+      if(!invoice) {
+        invoiceValid = false;
+        invoiceInput.className = '';
+        return;
+      }
+
+      invoiceInput.className = 'checking';
+      result.style.display = 'none';
+
+      try {
+        const res = await fetch(SHEET_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ name: '', phone: '', invoice: invoice, prize: '', checkOnly: true })
+        });
+        const data = await res.json();
+
+        if(data.status === 'invoice_used') {
+          invoiceValid = false;
+          invoiceInput.className = 'invalid';
+          result.className = 'error';
+          result.textContent = `⚠️ INVOICE ALREADY USED\nCustomer: ${data.name}\nPrize: ${data.prize}`;
+          result.style.display = 'block';
+        } else {
+          invoiceValid = true;
+          invoiceInput.className = 'valid';
+          result.style.display = 'none';
+        }
+      } catch(err) {
+        invoiceValid = true;
+        invoiceInput.className = '';
+      }
+    }
+
+    function getPrizeByRatio() {
+      const rand = Math.random() * 100;
+      if (rand < 35) return "Iron box";
+      if (rand < 60) return "Powerbank";
+      if (rand < 80) return "Cooker";
+      if (rand < 95) return "Nonstick";
+      return "Mixie";
+    }
+
+    function resetForm() {
+      document.getElementById('name').value = '';
+      document.getElementById('phone').value = '';
+      document.getElementById('invoice').value = '';
+      document.getElementById('invoice').className = '';
+      document.getElementById('name').disabled = false;
+      document.getElementById('phone').disabled = false;
+      document.getElementById('invoice').disabled = false;
+      document.getElementById('result').style.display = 'none';
+      invoiceValid = false;
+    }
+
+    async function startSpin() {
+      if(isSpinning) return;
+
+      const nameInput = document.getElementById('name');
+      const phoneInput = document.getElementById('phone');
+      const invoiceInput = document.getElementById('invoice');
+      const btn = document.getElementById('spinBtn');
+      const result = document.getElementById('result');
+
+      const name = nameInput.value.trim();
+      const phone = phoneInput.value.trim();
+      const invoice = invoiceInput.value.trim();
+
+      if(!name ||!phone ||!invoice) {
+        result.className = 'error';
+        result.textContent = 'Please fill all fields';
+        result.style.display = 'block';
+        return;
+      }
+
+      if(phone.length!== 10 || isNaN(phone)) {
+        result.className = 'error';
+        result.textContent = 'Mobile number must be 10 digits';
+        result.style.display = 'block';
+        return;
+      }
+
+      if(!invoiceValid) {
+        await checkInvoice();
+        if(!invoiceValid) return;
+      }
+
+      isSpinning = true;
+      btn.disabled = true;
+      btn.textContent = 'SPINNING...';
+      result.style.display = 'none';
+
+      nameInput.disabled = true;
+      phoneInput.disabled = true;
+      invoiceInput.disabled = true;
+
+      let finalPrize = getPrizeByRatio();
+      let serverResponse = null;
+
+      for(let attempt = 0; attempt < 5; attempt++) {
+        try {
+          const res = await fetch(SHEET_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({ name, phone, invoice, prize: finalPrize })
+          });
+          const data = await res.json();
+
+          if(data.status === 'ok') {
+            finalPrize = data.prize;
+            serverResponse = data;
+            break;
+          } else if(data.status === 'invoice_used') {
+            canvas.style.transition = 'none';
+            canvas.style.transform = `rotate(${currentRotation}deg)`;
+            setTimeout(() => { canvas.style.transition = 'transform 2.5s cubic-bezier(0.25, 0.1, 0.25, 1)'; }, 50);
+
+            result.className = 'error';
+            result.textContent = `⚠️ INVOICE ALREADY USED\nCustomer: ${data.name}\nPrize: ${data.prize}`;
+            result.style.display = 'block';
+            isSpinning = false;
+            btn.disabled = false;
+            btn.textContent = 'SPIN NOW';
+            nameInput.disabled = false;
+            phoneInput.disabled = false;
+            invoiceInput.disabled = false;
+            return;
+          } else if(data.status === 'repeat_prize') {
+            finalPrize = getPrizeByRatio();
+            continue;
+          }
+        } catch(err) {
+          break;
+        }
+      }
+
+      const prizeIndex = prizes.indexOf(finalPrize);
+      const arc = 360 / prizes.length;
+      const targetAngle = 360 - (prizeIndex * arc) - (arc / 2);
+      const spins = 8;
+      const totalRotation = currentRotation + (spins * 360) + targetAngle;
+
+      canvas.style.transform = `rotate(${totalRotation}deg)`;
+      currentRotation = totalRotation % 360;
+
+      setTimeout(() => {
+        result.className = 'success';
+        result.textContent = `🎉 Congratulations ${name}!\nYou won: ${finalPrize}`;
+        if(!serverResponse) result.textContent += '\n(Note: Confirm with admin)';
+        result.style.display = 'block';
+
+        isSpinning = false;
+        btn.disabled = false;
+        btn.textContent = 'NEXT CUSTOMER';
+
+        setTimeout(() => {
+          resetForm();
+          btn.textContent = 'SPIN NOW';
+        }, 3000);
+      }, 2500);
+    }
+
+    setupCanvas();
+    drawWheel();
+  </script>
+</body>
+</html>
